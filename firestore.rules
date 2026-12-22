@@ -1,0 +1,630 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'pydavarshitha5@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isValidNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && isValidStr(data.email, 3, 200)
+        && data.grantedAt == request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'role', 'onboardingComplete', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'photoURL', 'paperCode', 'examYear',
+          'durationMonths', 'customDays', 'roadmapStartDate',
+          'selectedBranch', 'targetYear', 'roadmapDuration',
+          'onboardingComplete', 'isPaused', 'lastTopicId', 'lastSubjectId',
+          'studyHoursTotal', 'streakDays', 'lastStudyDate',
+          'dailyReminders', 'mockReminders', 'weeklyDigest',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidStr(data.fullName, 1, 100)
+        && isValidStr(data.email, 3, 200)
+        && isValidOptStr(data, 'photoURL', 500)
+        && isValidOptStr(data, 'paperCode', 8)
+        && isValidOptNum(data, 'examYear', 2020, 2100)
+        && isValidOptNum(data, 'durationMonths', 1, 36)
+        && isValidOptNum(data, 'customDays', 7, 1095)
+        && isValidOptStr(data, 'roadmapStartDate', 32)
+        && isValidOptStr(data, 'selectedBranch', 8)
+        && isValidOptNum(data, 'targetYear', 2020, 2100)
+        && isValidOptNum(data, 'roadmapDuration', 1, 36)
+        && data.onboardingComplete is bool
+        && isValidOptBool(data, 'isPaused')
+        && isValidOptStr(data, 'lastTopicId', 128)
+        && isValidOptStr(data, 'lastSubjectId', 128)
+        && isValidOptNum(data, 'studyHoursTotal', 0, 100000)
+        && isValidOptNum(data, 'streakDays', 0, 5000)
+        && isValidOptStr(data, 'lastStudyDate', 32)
+        && isValidOptBool(data, 'dailyReminders')
+        && isValidOptBool(data, 'mockReminders')
+        && isValidOptBool(data, 'weeklyDigest')
+        && (data.role == 'student' || data.role == 'admin')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmap(data) {
+      return data.keys().hasAll([
+          'ownerId', 'paperCode', 'examYear', 'totalDays', 'startDate',
+          'isActive', 'isPaused', 'totalTopics', 'completedTopics',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'paperCode', 'examYear', 'durationMonths', 'totalDays',
+          'startDate', 'isActive', 'isPaused', 'totalTopics', 'completedTopics',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidNum(data.examYear, 2020, 2100)
+        && isValidOptNum(data, 'durationMonths', 1, 36)
+        && isValidNum(data.totalDays, 7, 1095)
+        && isValidStr(data.startDate, 8, 32)
+        && data.isActive is bool
+        && data.isPaused is bool
+        && isValidNum(data.totalTopics, 0, 2000)
+        && isValidNum(data.completedTopics, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapTask(data) {
+      return data.keys().hasAll([
+          'ownerId', 'roadmapId', 'dayNumber', 'weekNumber', 'monthNumber',
+          'subjectId', 'subjectName', 'topicId', 'topicName', 'taskType',
+          'durationMins', 'scheduledDate', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'roadmapId', 'dayNumber', 'weekNumber', 'monthNumber',
+          'subjectId', 'subjectName', 'chapterId', 'topicId', 'topicName',
+          'taskType', 'durationMins', 'scheduledDate', 'completed',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.roadmapId)
+        && isValidNum(data.dayNumber, 1, 1095)
+        && isValidNum(data.weekNumber, 1, 200)
+        && isValidNum(data.monthNumber, 1, 40)
+        && isValidStr(data.subjectId, 1, 128)
+        && isValidStr(data.subjectName, 1, 160)
+        && isValidOptStr(data, 'chapterId', 128)
+        && isValidStr(data.topicId, 1, 128)
+        && isValidStr(data.topicName, 1, 200)
+        && data.taskType in ['study', 'revision', 'pyq', 'topic_test', 'weekly_test', 'full_mock']
+        && isValidNum(data.durationMins, 5, 600)
+        && isValidStr(data.scheduledDate, 8, 32)
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopicProgress(data) {
+      return data.keys().hasAll([
+          'ownerId', 'paperCode', 'subjectId', 'topicId', 'completed',
+          'timeSpentMins', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'paperCode', 'subjectId', 'chapterId', 'topicId',
+          'completed', 'timeSpentMins', 'notesOpened', 'lecturesWatched',
+          'animationViewed', 'practiceAttempted', 'lastVisitedAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidStr(data.subjectId, 1, 128)
+        && isValidOptStr(data, 'chapterId', 128)
+        && isValidStr(data.topicId, 1, 128)
+        && data.completed is bool
+        && isValidNum(data.timeSpentMins, 0, 100000)
+        && isValidOptBool(data, 'notesOpened')
+        && isValidOptBool(data, 'lecturesWatched')
+        && isValidOptBool(data, 'animationViewed')
+        && isValidOptBool(data, 'practiceAttempted')
+        && isValidOptStr(data, 'lastVisitedAt', 40)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopicNote(data) {
+      return data.keys().hasAll([
+          'ownerId', 'topicId', 'paperCode', 'subjectName', 'topicName',
+          'schemaVersion', 'model', 'qualityScore', 'payloadJson',
+          'generatedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'topicId', 'subjectId', 'chapterId', 'paperCode',
+          'subjectName', 'topicName', 'schemaVersion', 'contentVersion',
+          'generationStatus', 'model', 'qualityScore', 'payloadJson',
+          'generatedAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.topicId)
+        && isValidOptStr(data, 'subjectId', 128)
+        && isValidOptStr(data, 'chapterId', 128)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidStr(data.subjectName, 1, 160)
+        && isValidStr(data.topicName, 1, 220)
+        && isValidNum(data.schemaVersion, 1, 100)
+        && isValidOptNum(data, 'contentVersion', 1, 100)
+        && (!('generationStatus' in data) || data.generationStatus in ['not_generated', 'generating', 'completed', 'failed'])
+        && isValidStr(data.model, 1, 64)
+        && isValidNum(data.qualityScore, 0, 100)
+        && isValidStr(data.payloadJson, 10, 600000)
+        && isValidStr(data.generatedAt, 8, 48)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTestAttempt(data) {
+      return data.keys().hasAll([
+          'ownerId', 'testType', 'testId', 'testTitle', 'paperCode',
+          'totalQuestions', 'totalMarks', 'marksObtained', 'correctCount',
+          'incorrectCount', 'unattemptedCount', 'accuracy', 'timeTakenSecs',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'testType', 'testId', 'testTitle', 'paperCode',
+          'subjectId', 'topicId', 'difficulty', 'totalQuestions', 'totalMarks',
+          'marksObtained', 'correctCount', 'incorrectCount', 'unattemptedCount',
+          'accuracy', 'timeTakenSecs', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.testType in ['topic', 'subject', 'full_mock', 'daily', 'weekly']
+        && isValidStr(data.testId, 1, 128)
+        && isValidStr(data.testTitle, 1, 200)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidOptStr(data, 'subjectId', 128)
+        && isValidOptStr(data, 'topicId', 128)
+        && isValidOptStr(data, 'difficulty', 32)
+        && isValidNum(data.totalQuestions, 1, 100)
+        && isValidNum(data.totalMarks, 1, 200)
+        && isValidNum(data.marksObtained, -100, 200)
+        && isValidNum(data.correctCount, 0, 100)
+        && isValidNum(data.incorrectCount, 0, 100)
+        && isValidNum(data.unattemptedCount, 0, 100)
+        && isValidNum(data.accuracy, 0, 100)
+        && isValidNum(data.timeTakenSecs, 0, 21600)
+        && data.createdAt == request.time;
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll([
+          'ownerId', 'itemType', 'itemId', 'paperCode', 'title', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'itemType', 'itemId', 'paperCode', 'subjectName',
+          'title', 'snippet', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.itemType in ['topic', 'question', 'pyq', 'formula', 'note']
+        && isValidStr(data.itemId, 1, 128)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidOptStr(data, 'subjectName', 160)
+        && isValidStr(data.title, 1, 220)
+        && isValidOptStr(data, 'snippet', 600)
+        && data.createdAt == request.time;
+    }
+
+    function isValidPyqProgress(data) {
+      return data.keys().hasAll([
+          'ownerId', 'pyqId', 'paperCode', 'subjectId', 'examYear',
+          'isCorrect', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'pyqId', 'paperCode', 'subjectId', 'examYear',
+          'isCorrect', 'selectedAnswer', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidStr(data.pyqId, 1, 128)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidStr(data.subjectId, 1, 128)
+        && isValidNum(data.examYear, 2000, 2100)
+        && data.isCorrect is bool
+        && isValidOptStr(data, 'selectedAnswer', 120)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStudySession(data) {
+      return data.keys().hasAll(['ownerId', 'dateStr', 'minutes', 'tasksCompleted', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dateStr', 'minutes', 'tasksCompleted', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidStr(data.dateStr, 8, 16)
+        && isValidNum(data.minutes, 0, 1440)
+        && isValidNum(data.tasksCompleted, 0, 500)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomContent(data) {
+      return data.keys().hasAll([
+          'authorId', 'contentType', 'paperCode', 'subjectId', 'title',
+          'body', 'isVerifiedOfficial', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId', 'contentType', 'paperCode', 'subjectId', 'topicId',
+          'examYear', 'questionType', 'difficulty', 'marks', 'negativeMarks',
+          'title', 'body', 'options', 'correctAnswer', 'solution',
+          'isVerifiedOfficial', 'source', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.authorId)
+        && data.contentType in ['pyq', 'question', 'topic_note']
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidStr(data.subjectId, 1, 128)
+        && isValidOptStr(data, 'topicId', 128)
+        && isValidOptNum(data, 'examYear', 1990, 2100)
+        && (!('questionType' in data) || data.questionType in ['MCQ', 'MSQ', 'NAT'])
+        && (!('difficulty' in data) || data.difficulty in ['Easy', 'Medium', 'Hard', 'GATE Level'])
+        && isValidOptNum(data, 'marks', 0.5, 10)
+        && isValidOptNum(data, 'negativeMarks', 0, 5)
+        && isValidStr(data.title, 1, 240)
+        && isValidStr(data.body, 1, 4000)
+        && (!('options' in data) || (data.options is list && data.options.size() <= 6 && (data.options.size() == 0 || data.options[0] is string)))
+        && isValidOptStr(data, 'correctAnswer', 200)
+        && isValidOptStr(data, 'solution', 4000)
+        && data.isVerifiedOfficial is bool
+        && isValidOptStr(data, 'source', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHttpsUrl(val, minLen, maxLen) {
+      return isValidStr(val, minLen, maxLen) && val.matches('^https://.*$');
+    }
+
+    function isValidPyqDocument(data) {
+      return data.keys().hasAll([
+          'paperId', 'authorId', 'branch', 'paperCode', 'examinationYear',
+          'documentType', 'documentTitle', 'pdfUrl', 'uploadedAt',
+          'updatedAt', 'isVerifiedOfficial'
+        ])
+        && data.keys().hasOnly([
+          'paperId', 'authorId', 'branch', 'paperCode', 'paperSet',
+          'examinationYear', 'documentType', 'documentTitle', 'pdfUrl',
+          'storagePath', 'uploadedAt', 'updatedAt', 'isVerifiedOfficial',
+          'sourceUrl', 'sourceDomain', 'verificationStatus', 'lastCheckedAt',
+          'isBroken', 'httpStatus', 'fileSizeBytes'
+        ])
+        && isValidId(data.paperId)
+        && isValidId(data.authorId)
+        && isValidStr(data.branch, 1, 160)
+        && isValidStr(data.paperCode, 2, 8)
+        && isValidOptStr(data, 'paperSet', 16)
+        && isValidNum(data.examinationYear, 1990, 2100)
+        && data.documentType in ['question_paper', 'answer_key']
+        && isValidStr(data.documentTitle, 1, 240)
+        && isValidHttpsUrl(data.pdfUrl, 10, 2000)
+        && isValidOptStr(data, 'storagePath', 300)
+        && data.uploadedAt is timestamp
+        && data.updatedAt is timestamp
+        && data.isVerifiedOfficial is bool
+        && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 2000 && (data.sourceUrl.size() == 0 || data.sourceUrl.matches('^https://.*$'))))
+        && isValidOptStr(data, 'sourceDomain', 200)
+        && (!('verificationStatus' in data) || data.verificationStatus in ['verified_official', 'pending_review', 'approved_alternative', 'broken', 'not_found'])
+        && isValidOptStr(data, 'lastCheckedAt', 64)
+        && isValidOptBool(data, 'isBroken')
+        && isValidOptNum(data, 'httpStatus', 0, 599)
+        && isValidOptNum(data, 'fileSizeBytes', 0, 500000000);
+    }
+
+    // --- Collection Rules ---
+
+    // Trusted Admin Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminRecord(incoming());
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Student Profile (PII Protected)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'student'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'photoURL', 'paperCode', 'examYear', 'durationMonths', 'customDays',
+              'roadmapStartDate', 'selectedBranch', 'targetYear', 'roadmapDuration',
+              'onboardingComplete', 'isPaused', 'lastTopicId',
+              'lastSubjectId', 'studyHoursTotal', 'streakDays', 'lastStudyDate',
+              'dailyReminders', 'mockReminders', 'weeklyDigest', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Roadmaps
+      match /roadmaps/{roadmapId} {
+        allow get: if isValidId(userId) && isValidId(roadmapId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(roadmapId)
+          && (isOwner(userId) || isAdmin())
+          && isValidRoadmap(incoming())
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(roadmapId)
+          && isValidRoadmap(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'isActive', 'isPaused', 'completedTopics', 'totalTopics', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(roadmapId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Roadmap Tasks
+      match /roadmapTasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(taskId)
+          && isOwner(userId)
+          && isValidRoadmapTask(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(taskId)
+          && isValidRoadmapTask(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().roadmapId == existing().roadmapId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Topic Progress
+      match /topicProgress/{topicId} {
+        allow get: if isValidId(userId) && isValidId(topicId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(topicId)
+          && isOwner(userId)
+          && isValidTopicProgress(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(topicId)
+          && isValidTopicProgress(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().topicId == existing().topicId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'completed', 'timeSpentMins', 'notesOpened', 'lecturesWatched',
+                'animationViewed', 'practiceAttempted', 'lastVisitedAt', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(topicId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Cached AI-Generated Topic Notes
+      match /topicNotes/{topicId} {
+        allow get: if isValidId(userId) && isValidId(topicId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(topicId)
+          && isOwner(userId)
+          && isValidTopicNote(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().topicId == topicId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(topicId)
+          && isOwner(userId)
+          && isValidTopicNote(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().topicId == existing().topicId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'chapterId', 'paperCode', 'subjectName', 'topicName',
+            'schemaVersion', 'contentVersion', 'generationStatus', 'model',
+            'qualityScore', 'payloadJson', 'generatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(topicId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Immutable Test Attempts
+      match /testAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidTestAttempt(incoming())
+          && incoming().ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(attemptId) && isAdmin();
+      }
+
+      // Bookmarks
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(bookmarkId)
+          && isOwner(userId)
+          && isValidBookmark(incoming())
+          && incoming().ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+      }
+
+      // PYQ Progress
+      match /pyqProgress/{pyqId} {
+        allow get: if isValidId(userId) && isValidId(pyqId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(pyqId)
+          && isOwner(userId)
+          && isValidPyqProgress(incoming())
+          && incoming().ownerId == request.auth.uid;
+        allow update: if isValidId(userId) && isValidId(pyqId)
+          && isOwner(userId)
+          && isValidPyqProgress(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().pyqId == existing().pyqId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'isCorrect', 'selectedAnswer', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(pyqId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Daily Study Sessions
+      match /studySessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidStudySession(incoming())
+          && incoming().ownerId == request.auth.uid;
+        allow update: if isValidId(userId) && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidStudySession(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateStr == existing().dateStr
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'minutes', 'tasksCompleted', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Shared Admin-Managed Catalog (Official PYQs, Practice Questions, Notes)
+    match /customContent/{contentId} {
+      allow get: if isValidId(contentId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.paperCode is string;
+      allow create: if isValidId(contentId)
+        && isAdmin()
+        && isValidCustomContent(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(contentId)
+        && isAdmin()
+        && isValidCustomContent(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'contentType', 'paperCode', 'subjectId', 'topicId', 'examYear',
+          'questionType', 'difficulty', 'marks', 'negativeMarks', 'title',
+          'body', 'options', 'correctAnswer', 'solution',
+          'isVerifiedOfficial', 'source', 'updatedAt'
+        ]);
+      allow delete: if isValidId(contentId) && isAdmin();
+    }
+
+    // Year-wise GATE Previous Year Question Paper & Answer Key PDF Metadata
+    match /pyqDocuments/{paperId} {
+      allow get: if isValidId(paperId) && isSignedIn();
+      allow list: if (isSignedIn() && resource.data.paperCode is string) || isAdmin();
+      allow create: if isValidId(paperId)
+        && isAdmin()
+        && isValidPyqDocument(incoming())
+        && incoming().paperId == paperId
+        && incoming().authorId == request.auth.uid
+        && incoming().uploadedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paperId)
+        && isAdmin()
+        && isValidPyqDocument(incoming())
+        && incoming().paperId == existing().paperId
+        && incoming().authorId == existing().authorId
+        && incoming().uploadedAt == existing().uploadedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'branch', 'paperCode', 'paperSet', 'examinationYear', 'documentType',
+          'documentTitle', 'pdfUrl', 'storagePath', 'isVerifiedOfficial',
+          'sourceUrl', 'sourceDomain', 'verificationStatus', 'lastCheckedAt',
+          'isBroken', 'httpStatus', 'fileSizeBytes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(paperId) && isAdmin();
+    }
+  }
+}

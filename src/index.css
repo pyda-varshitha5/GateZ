@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-lavender: #9275D8;
+  --color-lavender-hover: #7F61C9;
+  --color-lavender-active: #6E4FBC;
+  --color-lavender-soft: #EDE7FA;
+  --color-lavender-tint: #F8F7FC;
+  --color-lavender-border: #E6E1F2;
+
+  --color-ink: #242234;
+  --color-ink-muted: #777486;
+
+  --color-success: #1E8259;
+  --color-success-soft: #EAF6F0;
+  --color-warning: #B86B14;
+  --color-warning-soft: #FDF4E7;
+  --color-danger: #C03E3E;
+  --color-danger-soft: #FDECEC;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FFFFFF;
+    color: #242234;
+    color-scheme: light;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #DCD5EE;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #BEB2DF;
+}
+
+/* Clean print stylesheet for PDF test result export */
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

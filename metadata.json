@@ -1,0 +1,6 @@
+{
+  "name": "GateZ",
+  "description": "Your Smart Path to GATE Success. Personalized study roadmaps, complete syllabus tracking, topic-wise learning, mock examinations, previous-year questions, and performance analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

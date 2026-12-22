@@ -1,0 +1,307 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student account profile and preparation preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "examYear": { "type": "number" },
+        "durationMonths": { "type": "number" },
+        "customDays": { "type": "number" },
+        "roadmapStartDate": { "type": "string", "maxLength": 32 },
+        "selectedBranch": { "type": "string", "maxLength": 8 },
+        "targetYear": { "type": "number" },
+        "roadmapDuration": { "type": "number" },
+        "onboardingComplete": { "type": "boolean" },
+        "isPaused": { "type": "boolean" },
+        "lastTopicId": { "type": "string", "maxLength": 128 },
+        "lastSubjectId": { "type": "string", "maxLength": 128 },
+        "studyHoursTotal": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "lastStudyDate": { "type": "string", "maxLength": 32 },
+        "dailyReminders": { "type": "boolean" },
+        "mockReminders": { "type": "boolean" },
+        "weeklyDigest": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "role", "onboardingComplete", "createdAt", "updatedAt"]
+    },
+    "Roadmap": {
+      "title": "Roadmap",
+      "description": "Generated personalized preparation roadmap header",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "examYear": { "type": "number" },
+        "durationMonths": { "type": "number" },
+        "totalDays": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "isActive": { "type": "boolean" },
+        "isPaused": { "type": "boolean" },
+        "totalTopics": { "type": "number" },
+        "completedTopics": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "paperCode", "examYear", "totalDays", "startDate", "isActive", "isPaused", "totalTopics", "completedTopics", "createdAt", "updatedAt"]
+    },
+    "RoadmapTask": {
+      "title": "RoadmapTask",
+      "description": "Individual study, revision, PYQ, or test task inside a roadmap",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roadmapId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dayNumber": { "type": "number" },
+        "weekNumber": { "type": "number" },
+        "monthNumber": { "type": "number" },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 160 },
+        "chapterId": { "type": "string", "maxLength": 128 },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "topicName": { "type": "string", "maxLength": 200 },
+        "taskType": { "type": "string", "enum": ["study", "revision", "pyq", "topic_test", "weekly_test", "full_mock"] },
+        "durationMins": { "type": "number" },
+        "scheduledDate": { "type": "string", "maxLength": 32 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "roadmapId", "dayNumber", "weekNumber", "monthNumber", "subjectId", "subjectName", "topicId", "topicName", "taskType", "durationMins", "scheduledDate", "completed", "createdAt", "updatedAt"]
+    },
+    "TopicProgress": {
+      "title": "TopicProgress",
+      "description": "Topic completion state and tracked study minutes",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "chapterId": { "type": "string", "maxLength": 128 },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "completed": { "type": "boolean" },
+        "timeSpentMins": { "type": "number" },
+        "lastVisitedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "paperCode", "subjectId", "topicId", "completed", "timeSpentMins", "updatedAt"]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "Immutable submitted attempt record for topic, subject, or full-length mock tests",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testType": { "type": "string", "enum": ["topic", "subject", "full_mock", "daily", "weekly"] },
+        "testId": { "type": "string", "maxLength": 128 },
+        "testTitle": { "type": "string", "maxLength": 200 },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "difficulty": { "type": "string", "maxLength": 32 },
+        "totalQuestions": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "marksObtained": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "incorrectCount": { "type": "number" },
+        "unattemptedCount": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "timeTakenSecs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "testType", "testId", "testTitle", "paperCode", "totalQuestions", "totalMarks", "marksObtained", "correctCount", "incorrectCount", "unattemptedCount", "accuracy", "timeTakenSecs", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved bookmark for topic, question, PYQ, formula, or note",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["topic", "question", "pyq", "formula", "note"] },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "subjectName": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 220 },
+        "snippet": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "itemType", "itemId", "paperCode", "title", "createdAt"]
+    },
+    "PyqProgress": {
+      "title": "PyqProgress",
+      "description": "Attempted PYQ tracking record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pyqId": { "type": "string", "maxLength": 128 },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "examYear": { "type": "number" },
+        "isCorrect": { "type": "boolean" },
+        "selectedAnswer": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "pyqId", "paperCode", "subjectId", "examYear", "isCorrect", "updatedAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Daily study minutes record for streak and analytics charts",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateStr": { "type": "string", "maxLength": 16 },
+        "minutes": { "type": "number" },
+        "tasksCompleted": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateStr", "minutes", "tasksCompleted", "updatedAt"]
+    },
+    "CustomContent": {
+      "title": "CustomContent",
+      "description": "Admin-managed verified PYQs, practice questions, and study notes",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentType": { "type": "string", "enum": ["pyq", "question", "topic_note"] },
+        "paperCode": { "type": "string", "maxLength": 8 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "examYear": { "type": "number" },
+        "questionType": { "type": "string", "enum": ["MCQ", "MSQ", "NAT"] },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard", "GATE Level"] },
+        "marks": { "type": "number" },
+        "negativeMarks": { "type": "number" },
+        "title": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "options": { "type": "array" },
+        "correctAnswer": { "type": "string", "maxLength": 200 },
+        "solution": { "type": "string", "maxLength": 4000 },
+        "isVerifiedOfficial": { "type": "boolean" },
+        "source": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "contentType", "paperCode", "subjectId", "title", "body", "isVerifiedOfficial", "createdAt", "updatedAt"]
+    },
+    "PyqDocument": {
+      "title": "PyqDocument",
+      "description": "Year-wise official GATE question paper and answer key PDF metadata records",
+      "type": "object",
+      "properties": {
+        "paperId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "paperCode": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "paperSet": { "type": "string", "maxLength": 16 },
+        "examinationYear": { "type": "number" },
+        "documentType": { "type": "string", "enum": ["question_paper", "answer_key"] },
+        "documentTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "pdfUrl": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isVerifiedOfficial": { "type": "boolean" },
+        "sourceUrl": { "type": "string", "maxLength": 2000 },
+        "sourceDomain": { "type": "string", "maxLength": 200 },
+        "verificationStatus": { "type": "string", "enum": ["verified_official", "pending_review", "approved_alternative", "broken", "not_found"] },
+        "lastCheckedAt": { "type": "string", "maxLength": 64 },
+        "isBroken": { "type": "boolean" },
+        "httpStatus": { "type": "number" },
+        "fileSizeBytes": { "type": "number" }
+      },
+      "required": ["paperId", "authorId", "branch", "paperCode", "examinationYear", "documentType", "documentTitle", "pdfUrl", "uploadedAt", "updatedAt", "isVerifiedOfficial"]
+    },
+    "TopicNote": {
+      "title": "TopicNote",
+      "description": "Cached AI-generated comprehensive textbook notes for a GATE topic per student",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "chapterId": { "type": "string", "maxLength": 128 },
+        "paperCode": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "topicName": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "schemaVersion": { "type": "number" },
+        "contentVersion": { "type": "number" },
+        "generationStatus": { "type": "string", "enum": ["not_generated", "generating", "completed", "failed"] },
+        "model": { "type": "string", "maxLength": 64 },
+        "qualityScore": { "type": "number" },
+        "payloadJson": { "type": "string", "minLength": 10, "maxLength": 600000 },
+        "generatedAt": { "type": "string", "maxLength": 48 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "topicId", "paperCode", "subjectName", "topicName", "schemaVersion", "model", "qualityScore", "payloadJson", "generatedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator grants"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents"
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/Roadmap" },
+      "description": "Generated study roadmaps per student"
+    },
+    "/users/{userId}/roadmapTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/RoadmapTask" },
+      "description": "Scheduled roadmap tasks per student"
+    },
+    "/users/{userId}/topicProgress/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicProgress" },
+      "description": "Per-topic completion state and study minutes"
+    },
+    "/users/{userId}/topicNotes/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicNote" },
+      "description": "Cached AI-generated textbook notes per topic per student"
+    },
+    "/users/{userId}/testAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TestAttempt" },
+      "description": "Immutable test and mock examination attempt records"
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Student bookmarks for topics, PYQs, questions, and formulas"
+    },
+    "/users/{userId}/pyqProgress/{pyqId}": {
+      "schema": { "$ref": "#/entities/PyqProgress" },
+      "description": "Per-PYQ attempt history"
+    },
+    "/users/{userId}/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Daily study session metrics"
+    },
+    "/customContent/{contentId}": {
+      "schema": { "$ref": "#/entities/CustomContent" },
+      "description": "Admin-uploaded PYQs, questions, and study notes"
+    },
+    "/pyqDocuments/{paperId}": {
+      "schema": { "$ref": "#/entities/PyqDocument" },
+      "description": "Admin-managed year-wise GATE question paper and answer key PDF metadata"
+    }
+  }
+}
